@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Upload your resume PDF and get an AI-powered ATS score, feedback, job roles, interview questions, a cover letter and job description matching.">
+    <meta name="theme-color" content="#0E1117">
+    <title>AI Resume Analyzer &amp; Career Assistant</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300ADB5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M16 13H8M16 17H8M10 9H8'/></svg>">
+    <!-- Apply the saved (or system) theme before the page is drawn -->
+    <script>
+        (function () {
+            var theme = null;
+            try { theme = localStorage.getItem("theme"); } catch (e) { /* storage blocked */ }
+            if (theme !== "light" && theme !== "dark") {
+                theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+            }
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- PDF.js library (extracts text from PDF) — stored locally in the "lib" folder -->
+    <script src="lib/pdf.min.js"></script>
+    <script src="lib/pdf.worker.min.js"></script>
+</head>
+<body class="no-results">
+
+<!-- ================= ICON SET (SVG sprite, used with <use href="#i-name">) ================= -->
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></symbol>
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="i-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+    <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+</svg>
+
+<div class="layout">
+
+    <!-- ================= SIDEBAR (desktop navigation) ================= -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <span class="brand-mark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg></span>
+            <div class="brand-text">
+                <strong>Resume Analyzer</strong>
+                <small>AI Career Assistant</small>
+            </div>
+        </div>
+
+        <p class="nav-label">Analysis</p>
+        <nav class="feature-nav" id="featureNav" aria-label="Features">
+            <button type="button" class="nav-item" data-view="view-ats" aria-controls="view-ats"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-overview"/></svg>Overview</button>
+            <button type="button" class="nav-item" data-view="view-summary" aria-controls="view-summary"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Resume Summary</button>
+            <button type="button" class="nav-item" data-view="view-skills" aria-controls="view-skills"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus-circle"/></svg>Missing Skills</button>
+            <button type="button" class="nav-item" data-view="view-suggestions" aria-controls="view-suggestions"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bulb"/></svg>Suggestions</button>
+            <button type="button" class="nav-item" data-view="view-jobs" aria-controls="view-jobs"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-briefcase"/></svg>Job Roles</button>
+            <button type="button" class="nav-item" data-view="view-questions" aria-controls="view-questions"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg>Interview Prep</button>
+            <button type="button" class="nav-item" data-view="view-cover" aria-controls="view-cover"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg>Cover Letter</button>
+            <button type="button" class="nav-item" data-view="view-jdmatch" aria-controls="view-jdmatch"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-target"/></svg>Job Match</button>
+            <button type="button" class="nav-item" data-view="view-report" aria-controls="view-report"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-report"/></svg>Full Report</button>
+        </nav>
+
+        <p class="sidebar-note" id="sidebarNote">Analyze a resume to unlock these sections.</p>
+
+        <div class="sidebar-foot">
+            <span>Powered by Groq AI</span>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Switch between light and dark theme" title="Toggle theme">
+                <svg class="icon sun" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg>
+                <svg class="icon moon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ================= MAIN ================= -->
+    <main class="main">
+
+        <!-- Compact brand bar (mobile only) -->
+        <div class="mobile-brand">
+            <span class="brand-mark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg></span>
+            <strong>Resume Analyzer</strong>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Switch between light and dark theme" title="Toggle theme">
+                <svg class="icon sun" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg>
+                <svg class="icon moon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg>
+            </button>
+        </div>
+
+        <!-- ================= INPUT AREA ================= -->
+        <section id="inputArea">
+
+            <header class="page-header">
+                <h1>Analyze your resume</h1>
+                <p>Upload your resume as a PDF to get an ATS score, feedback, job suggestions,
+                   interview questions and a cover letter — in seconds.</p>
+            </header>
+
+            <!-- Step 1: File Upload -->
+            <div class="card">
+                <p class="field-label"><span class="step">1</span>Resume (PDF)</p>
+                <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+                <div class="dropzone" id="dropzone" role="button" tabindex="0"
+                     aria-label="Upload resume PDF. Press Enter to browse files.">
+                    <span class="drop-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg></span>
+                    <p><b>Drag &amp; drop</b> your PDF here or <span class="link">browse files</span></p>
+                    <p class="hint">PDF only · Max 10 MB</p>
+                </div>
+                <div class="file-chip hidden" id="fileChip">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg>
+                    <span id="fileName" aria-live="polite"></span>
+                    <svg class="icon ok" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>
+                </div>
+            </div>
+
+            <!-- Step 2: Job Description -->
+            <div class="card" id="jdInputSection">
+                <label class="field-label" for="jobDescription">
+                    <span class="step">2</span>Job description <span class="optional">Optional</span>
+                </label>
+                <p class="hint">Paste a job post to see how well the resume matches it.</p>
+                <textarea id="jobDescription" rows="6"
+                    placeholder="Paste the complete job description here..."></textarea>
+            </div>
+
+            <button type="button" class="btn primary big" id="analyzeBtn" disabled>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg><span id="analyzeLabel">Analyze Resume</span>
+            </button>
+        </section>
+
+        <!-- Loader: skeleton of the results while the AI works -->
+        <div class="loader hidden" id="loader" role="status" aria-live="polite">
+            <p class="loader-text"><span class="spinner" aria-hidden="true"></span><span id="loaderText">AI is analyzing your resume...</span></p>
+            <div aria-hidden="true">
+                <div class="skeleton skeleton-bar"></div>
+                <div class="skeleton-grid">
+                    <div class="skeleton skeleton-score"></div>
+                    <div class="skeleton-stats">
+                        <div class="skeleton skeleton-stat"></div>
+                        <div class="skeleton skeleton-stat"></div>
+                        <div class="skeleton skeleton-stat"></div>
+                        <div class="skeleton skeleton-stat"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error -->
+        <div class="alert error hidden" id="errorBox" role="alert"></div>
+
+        <!-- ================= RESULTS ================= -->
+        <section class="hidden" id="results" aria-labelledby="resultsTitle">
+            <h1 class="sr-only" id="resultsTitle">Resume analysis results</h1>
+
+            <div class="results-bar">
+                <div class="results-file">
+                    <span class="results-label">Results for</span>
+                    <strong id="resultFile">resume.pdf</strong>
+                </div>
+                <button type="button" class="btn" id="newAnalysisBtn">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg>New Analysis
+                </button>
+            </div>
+
+            <!-- Tabs (mobile navigation — the sidebar is used on desktop) -->
+            <div class="tabs" id="tabs" role="tablist" aria-label="Analysis results">
+                <button type="button" class="tab" role="tab" id="tab-ats" aria-controls="view-ats" aria-selected="false" data-view="view-ats">Overview</button>
+                <button type="button" class="tab" role="tab" id="tab-summary" aria-controls="view-summary" aria-selected="false" data-view="view-summary">Summary</button>
+                <button type="button" class="tab" role="tab" id="tab-skills" aria-controls="view-skills" aria-selected="false" data-view="view-skills">Missing Skills</button>
+                <button type="button" class="tab" role="tab" id="tab-suggestions" aria-controls="view-suggestions" aria-selected="false" data-view="view-suggestions">Suggestions</button>
+                <button type="button" class="tab" role="tab" id="tab-jobs" aria-controls="view-jobs" aria-selected="false" data-view="view-jobs">Job Roles</button>
+                <button type="button" class="tab" role="tab" id="tab-questions" aria-controls="view-questions" aria-selected="false" data-view="view-questions">Interview</button>
+                <button type="button" class="tab" role="tab" id="tab-cover" aria-controls="view-cover" aria-selected="false" data-view="view-cover">Cover Letter</button>
+                <button type="button" class="tab" role="tab" id="tab-jdmatch" aria-controls="view-jdmatch" aria-selected="false" data-view="view-jdmatch">Job Match</button>
+                <button type="button" class="tab" role="tab" id="tab-report" aria-controls="view-report" aria-selected="false" data-view="view-report">Report</button>
+            </div>
+
+            <!-- VIEW 1: Overview -->
+            <div class="view" role="tabpanel" id="view-ats" aria-labelledby="tab-ats" tabindex="-1">
+                <div class="view-header">
+                    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-overview"/></svg>Overview</h2>
+                    <p>Your ATS score and a quick look at the key findings.</p>
+                </div>
+
+                <div class="overview-grid">
+                    <div class="card score-panel">
+                        <div class="score-ring" id="scoreRing" role="img" aria-label="ATS score">
+                            <div class="score-inner">
+                                <span id="scoreValue">0%</span>
+                                <small>ATS Score</small>
+                            </div>
+                        </div>
+                        <span class="badge" id="scoreStatus">—</span>
+                        <p class="score-note" id="scoreNote"></p>
+                    </div>
+
+                    <div class="stat-grid">
+                        <button type="button" class="card stat-card" data-view="view-skills">
+                            <span class="stat-icon warn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus-circle"/></svg></span>
+                            <span class="stat-value" id="statSkills">0</span>
+                            <span class="stat-label">Missing skills</span>
+                        </button>
+                        <button type="button" class="card stat-card" data-view="view-suggestions">
+                            <span class="stat-icon info"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bulb"/></svg></span>
+                            <span class="stat-value" id="statSuggestions">0</span>
+                            <span class="stat-label">Suggestions</span>
+                        </button>
+                        <button type="button" class="card stat-card" data-view="view-jobs">
+                            <span class="stat-icon ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-briefcase"/></svg></span>
+                            <span class="stat-value small" id="statRole">—</span>
+                            <span class="stat-label">Top job role</span>
+                        </button>
+                        <button type="button" class="card stat-card" data-view="view-jdmatch">
+                            <span class="stat-icon accent"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-target"/></svg></span>
+                            <span class="stat-value" id="statMatch">—</span>
+                            <span class="stat-label">Job match</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 2: Resume Summary -->
+            <div class="view" role="tabpanel" id="view-summary" aria-labelledby="tab-summary" tabindex="-1">
+                <div class="view-header">
+                    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Resume Summary</h2>
+                    <p>How the AI sees the candidate's profile.</p>
+                </div>
+                <div class="card"><p class="text-block" id="summaryText"></p></div>
+            </div>
+
+            <!-- VIEW 3: Missing Skills -->
+            <div class="view" role="tabpanel" id="view-skills" aria-labelledby="tab-skills" tabindex="-1">
+                <div class="view-header">
+                    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus-circle"/></svg>Missing Skills</h2>
+                    <p>Skills and keywords worth adding to strengthen the resume.</p>
+                </div>
+                <div class="card"><div class="chips" id="skillsList"></div></div>
+            </div>
+
+            <!-- VIEW 4: Improvement Suggestions -->
+            <div class="view" role="tabpanel" id="view-suggestions" aria-labelledby="tab-suggestions" tabindex="-1">
+                <div class="view-header">
+                    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bulb"/></svg>Improvement Suggestions</h2>
+                    <p>Specific changes that can raise the ATS score.</p>
+                </div>
+                <ol class="numbered-list" id="suggestionsList"></ol>
+            </div>
+
+            <!-- VIEW 5: Job Roles -->
+            <div class="view" role="tabpanel" id="view-jobs" aria-labelledby="tab-jobs" tabindex="-1">
+                <div class="view-header">
+                    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-briefcase"/></svg>Suitable Job Roles</h2>
+                    <p>Roles that fit the skills and experience in this resume.</p>
+                </div>
+                <ul class="role-list" id="jobsList"></ul>
+            </div>
+
+            <!-- VIEW 6: Interview Questions -->
+            <div class="view" role="tabpanel" id="view-questions" aria-labelledby="tab-questions" tabindex="-1">
+                <div class="view-header">
+                    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg>Interview Prep</h2>
+                    <p>Questions an interviewer is likely to ask. Click a question for a tip.</p>
+                </div>
+                <div id="questionsList"></div>
+            </div>
+
+            <!-- VIEW 7: Cover Letter -->
+            <div class="view" role="tabpanel" id="view-cover" aria-labelledby="tab-cover" tabindex="-1">
+                <div class="view-header with-action">
+                    <div>
+                        <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg>Cover Letter</h2>
+                        <p>A ready-to-edit cover letter for the best matching role.</p>
+                    </div>
+                    <button type="button" class="btn" id="copyCoverBtn">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span id="copyLabel">Copy</span>
+                    </button>
+                </div>
+                <textarea id="coverLetter" rows="16" aria-label="Cover letter"></textarea>
+                <div class="print-only" id="coverPrint"></div>
+            </div>
+
+            <!-- VIEW 8: Job Description Match -->
+            <div class="view" role="tabpanel" id="view-jdmatch" aria-labelledby="tab-jdmatch" tabindex="-1">
+                <div class="view-header">
+                    <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-target"/></svg>Job Match</h2>
+                    <p>How well the resume matches the job description.</p>
+                </div>
+
+                <!-- Shown when no job description was provided (or the match failed) -->
+                <div class="card empty-state hidden" id="jdEmpty">
+                    <span class="empty-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-target"/></svg></span>
+                    <p class="empty-title" id="jdEmptyTitle">No job description was provided for this analysis.</p>
+                    <p class="hint" id="jdEmptyHint">Paste a job description and analyze again to see how well the resume matches.</p>
+                    <button type="button" class="btn primary" id="addJdBtn">Add Job Description<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></button>
+                </div>
+
+                <div id="jdMatchContent">
+                    <div class="card match-panel">
+                        <div>
+                            <span class="stat-label">Match percentage</span>
+                            <strong class="match-value" id="matchValue">0%</strong>
+                        </div>
+                        <div class="progress"><div class="progress-bar" id="matchBar"></div></div>
+                    </div>
+
+                    <div class="match-grid">
+                        <div class="card"><h3 class="ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Matching Skills</h3><ul class="clean-list" id="matchingSkills"></ul></div>
+                        <div class="card"><h3 class="bad"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Missing Keywords</h3><ul class="clean-list" id="missingKeywords"></ul></div>
+                        <div class="card"><h3 class="ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trend"/></svg>Strengths</h3><ul class="clean-list" id="strengths"></ul></div>
+                        <div class="card"><h3 class="warn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg>Weaknesses</h3><ul class="clean-list" id="weaknesses"></ul></div>
+                    </div>
+                    <div class="card"><h3 class="info"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bulb"/></svg>Recommendations</h3><ul class="clean-list" id="recommendations"></ul></div>
+                </div>
+            </div>
+
+            <!-- VIEW 9: Full Report -->
+            <div class="view" role="tabpanel" id="view-report" aria-labelledby="tab-report" tabindex="-1">
+                <div class="view-header with-action">
+                    <div>
+                        <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-report"/></svg>Full Report</h2>
+                        <p>The complete AI response and the text read from the PDF.</p>
+                    </div>
+                    <button type="button" class="btn primary" id="downloadBtn">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Download Report
+                    </button>
+                </div>
+
+                <details class="card expander" open>
+                    <summary>Complete AI Response</summary>
+                    <pre id="fullResponse"></pre>
+                </details>
+
+                <details class="card expander">
+                    <summary>Extracted Resume Text</summary>
+                    <textarea id="resumeText" rows="12" readonly aria-label="Extracted resume text"></textarea>
+                </details>
+            </div>
+        </section>
+
+        <footer class="footer">
+            Built with HTML, CSS &amp; JavaScript · Powered by Groq AI
+        </footer>
+    </main>
+</div>
+
+<!-- Small popup message (toast) -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- JavaScript files -->
+<!-- Groq API key configuration -->
+<script src="js/config.js"></script>
+<script src="js/prompts.js"></script>
+<script src="js/pdfReader.js"></script>
+<script src="js/aiService.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
